@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TaskFlow — My Task Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+  <!-- ===================== CSS ===================== -->
+  <style>
+    :root {
+      --bg:        #f5f0e8;
+      --surface:   #fffdf7;
+      --border:    #e0d8c8;
+      --accent:    #2d6a4f;
+      --accent-lt: #d8f3dc;
+      --danger:    #c0392b;
+      --text:      #1a1a1a;
+      --muted:     #888070;
+      --done-clr:  #b0a898;
+      --radius:    10px;
+      --shadow:    0 2px 12px rgba(0,0,0,.07);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+    }
+
+    /* ---- Header ---- */
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.8rem;
+      letter-spacing: -.5px;
+      color: var(--accent);
+    }
+    header p {
+      color: var(--muted);
+      font-size: .95rem;
+      margin-top: 6px;
+    }
+
+    /* ---- Main card ---- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 560px;
+      padding: 28px;
+    }
+
+    /* ---- Add task form ---- */
+    .add-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .add-form input {
+      flex: 1;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: .95rem;
+      background: var(--bg);
+      transition: border-color .2s;
+      outline: none;
+    }
+    .add-form input:focus { border-color: var(--accent); }
+    .add-form button {
+      padding: 11px 20px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: .95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    .add-form button:hover { opacity: .85; }
+
+    /* ---- Stats bar ---- */
+    .stats {
+      display: flex;
+      gap: 18px;
+      margin-bottom: 20px;
+      font-size: .85rem;
+      color: var(--muted);
+    }
+    .stats span b { color: var(--text); font-weight: 500; }
+
+    /* ---- Filter tabs ---- */
+    .filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .filters button {
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      font-family: inherit;
+      font-size: .82rem;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .15s;
+    }
+    .filters button.active,
+    .filters button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ---- Task list ---- */
+    #task-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg);
+      transition: box-shadow .15s;
+      animation: slideIn .2s ease;
+    }
+    .task-item:hover { box-shadow: var(--shadow); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* checkbox */
+    .task-item input[type="checkbox"] {
+      width: 18px; height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* label */
+    .task-label {
+      flex: 1;
+      font-size: .95rem;
+      cursor: pointer;
+      transition: color .15s;
+    }
+    .task-item.done .task-label {
+      text-decoration: line-through;
+      color: var(--done-clr);
+    }
+
+    /* delete btn */
+    .task-item .del-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--border);
+      font-size: 1.1rem;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color .15s, background .15s;
+    }
+    .task-item .del-btn:hover { color: var(--danger); background: #fdecea; }
+
+    /* ---- Empty state ---- */
+    .empty {
+      text-align: center;
+      padding: 32px 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .empty span { display: block; font-size: 2rem; margin-bottom: 8px; }
+
+    /* ---- Clear done ---- */
+    .footer-actions {
+      margin-top: 20px;
+      text-align: right;
+    }
+    .footer-actions button {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: .82rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .footer-actions button:hover { border-color: var(--danger); color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>TaskFlow</h1>
+    <p>A simple task manager — built to practice Git 🌿</p>
+  </header>
+
+  <div class="card">
+
+    <!-- Add Task -->
+    <div class="add-form">
+      <input type="text" id="task-input" placeholder="Add a new task…" maxlength="120" />
+      <button id="add-btn">Add</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <span>Total <b id="count-total">0</b></span>
+      <span>Done <b id="count-done">0</b></span>
+      <span>Pending <b id="count-pending">0</b></span>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+      <button class="active" data-filter="all">All</button>
+      <button data-filter="pending">Pending</button>
+      <button data-filter="done">Done</button>
+    </div>
+
+    <!-- Task List -->
+    <ul id="task-list"></ul>
+
+    <!-- Footer Actions -->
+    <div class="footer-actions">
+      <button id="clear-done-btn">Clear completed</button>
+    </div>
+
+  </div>
+
+  <!-- ===================== JS ===================== -->
+  <script>
+    // ------- State -------
+    let tasks = [];       // { id, text, done }
+    let filter = 'all';   // 'all' | 'pending' | 'done'
+
+    // ------- DOM refs -------
+    const input       = document.getElementById('task-input');
+    const addBtn      = document.getElementById('add-btn');
+    const taskList    = document.getElementById('task-list');
+    const countTotal  = document.getElementById('count-total');
+    const countDone   = document.getElementById('count-done');
+    const countPending= document.getElementById('count-pending');
+    const clearDoneBtn= document.getElementById('clear-done-btn');
+    const filterBtns  = document.querySelectorAll('.filters button');
+
+    // ------- Add task -------
+    function addTask() {
+      const text = input.value.trim();
+      if (!text) return;
+      tasks.push({ id: Date.now(), text, done: false });
+      input.value = '';
+      render();
+    }
+
+    addBtn.addEventListener('click', addTask);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+    // ------- Toggle done -------
+    function toggleTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (task) task.done = !task.done;
+      render();
+    }
+
+    // ------- Delete task -------
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      render();
+    }
+
+    // ------- Clear completed -------
+    clearDoneBtn.addEventListener('click', () => {
+      tasks = tasks.filter(t => !t.done);
+      render();
+    });
+
+    // ------- Filter buttons -------
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filter = btn.dataset.filter;
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render();
+      });
+    });
+
+    // ------- Render -------
+    function render() {
+      // Stats
+      const done    = tasks.filter(t => t.done).length;
+      const pending = tasks.length - done;
+      countTotal.textContent   = tasks.length;
+      countDone.textContent    = done;
+      countPending.textContent = pending;
+
+      // Filtered list
+      const visible = tasks.filter(t => {
+        if (filter === 'done')    return t.done;
+        if (filter === 'pending') return !t.done;
+        return true;
+      });
+
+      taskList.innerHTML = '';
+
+      if (visible.length === 0) {
+        taskList.innerHTML = `
+          <li class="empty">
+            <span>${filter === 'done' ? '✅' : filter === 'pending' ? '📋' : '🌱'}</span>
+            ${filter === 'done'    ? 'No completed tasks yet.' :
+              filter === 'pending' ? 'Nothing pending — great job!' :
+              'No tasks yet. Add your first one!'}
+          </li>`;
+        return;
+      }
+
+      visible.forEach(task => {
+        const li = document.createElement('li');
+        li.className = 'task-item' + (task.done ? ' done' : '');
+        li.innerHTML = `
+          <input type="checkbox" ${task.done ? 'checked' : ''} aria-label="Complete task"/>
+          <span class="task-label">${escapeHTML(task.text)}</span>
+          <button class="del-btn" title="Delete">✕</button>
+        `;
+        li.querySelector('input').addEventListener('change', () => toggleTask(task.id));
+        li.querySelector('.del-btn').addEventListener('click', () => deleteTask(task.id));
+        taskList.appendChild(li);
+      });
+    }
+
+    // ------- Helpers -------
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, c =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ------- Init -------
+    render();
+  </script>
+</body>
+</html>

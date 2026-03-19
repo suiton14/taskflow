@@ -20,6 +20,21 @@
       --done-clr:  #b0a898;
       --radius:    10px;
       --shadow:    0 2px 12px rgba(0,0,0,.07);
+      --transition: background .3s, color .3s, border-color .3s;
+    }
+
+    /* ---- Dark mode overrides ---- */
+    body.dark {
+      --bg:       #1a1e2e;
+      --surface:  #242938;
+      --border:   #353c52;
+      --accent:   #52b788;
+      --accent-lt:#1e3a2f;
+      --danger:   #e05c5c;
+      --text:     #e8e4dc;
+      --muted:    #7a8099;
+      --done-clr: #555d75;
+      --shadow:   0 2px 12px rgba(0,0,0,.3);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,12 +48,16 @@
       flex-direction: column;
       align-items: center;
       padding: 48px 16px 80px;
+      transition: var(--transition);
     }
 
     /* ---- Header ---- */
     header {
       text-align: center;
       margin-bottom: 36px;
+      position: relative;
+      width: 100%;
+      max-width: 560px;
     }
     header h1 {
       font-family: 'DM Serif Display', serif;
@@ -52,6 +71,30 @@
       margin-top: 6px;
     }
 
+    /* ---- Dark mode toggle ---- */
+    #theme-toggle {
+      position: absolute;
+      top: 6px;
+      right: 0;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: .82rem;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .2s;
+    }
+    #theme-toggle:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    #theme-toggle .toggle-icon { font-size: 1rem; }
+
     /* ---- Main card ---- */
     .card {
       background: var(--surface);
@@ -61,15 +104,21 @@
       width: 100%;
       max-width: 560px;
       padding: 28px;
+      transition: var(--transition);
     }
 
     /* ---- Add task form ---- */
     .add-form {
       display: flex;
+      flex-direction: column;
       gap: 10px;
       margin-bottom: 28px;
     }
-    .add-form input {
+    .add-form-row {
+      display: flex;
+      gap: 10px;
+    }
+    .add-form input[type="text"] {
       flex: 1;
       padding: 11px 14px;
       border: 1.5px solid var(--border);
@@ -77,10 +126,24 @@
       font-family: inherit;
       font-size: .95rem;
       background: var(--bg);
+      color: var(--text);
       transition: border-color .2s;
       outline: none;
     }
-    .add-form input:focus { border-color: var(--accent); }
+    .add-form input[type="text"]:focus { border-color: var(--accent); }
+    .add-form input[type="date"] {
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: .88rem;
+      background: var(--bg);
+      color: var(--muted);
+      transition: border-color .2s;
+      outline: none;
+      cursor: pointer;
+    }
+    .add-form input[type="date"]:focus { border-color: var(--accent); }
     .add-form button {
       padding: 11px 20px;
       background: var(--accent);
@@ -94,6 +157,27 @@
       transition: opacity .2s;
     }
     .add-form button:hover { opacity: .85; }
+
+    /* ---- Due date badge on task ---- */
+    .due-badge {
+      font-size: .75rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .due-badge.overdue {
+      background: #fdecea;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .due-badge.soon {
+      background: var(--accent-lt);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
 
     /* ---- Stats bar ---- */
     .stats {
@@ -214,6 +298,10 @@
 <body>
 
   <header>
+    <button id="theme-toggle">
+      <span class="toggle-icon">🌙</span>
+      <span class="toggle-label">Dark</span>
+    </button>
     <h1>TaskFlow</h1>
     <p>A simple task manager — built to practice Git 🌿</p>
   </header>
@@ -222,8 +310,11 @@
 
     <!-- Add Task -->
     <div class="add-form">
-      <input type="text" id="task-input" placeholder="Add a new task…" maxlength="120" />
-      <button id="add-btn">Add</button>
+      <div class="add-form-row">
+        <input type="text" id="task-input" placeholder="Add a new task…" maxlength="120" />
+        <button id="add-btn">Add</button>
+      </div>
+      <input type="date" id="date-input" />
     </div>
 
     <!-- Stats -->
@@ -253,25 +344,39 @@
   <!-- ===================== JS ===================== -->
   <script>
     // ------- State -------
-    let tasks = [];       // { id, text, done }
+    let tasks = [];       // { id, text, done, dueDate }
     let filter = 'all';   // 'all' | 'pending' | 'done'
+    let darkMode = false;
 
     // ------- DOM refs -------
-    const input       = document.getElementById('task-input');
-    const addBtn      = document.getElementById('add-btn');
-    const taskList    = document.getElementById('task-list');
-    const countTotal  = document.getElementById('count-total');
-    const countDone   = document.getElementById('count-done');
-    const countPending= document.getElementById('count-pending');
-    const clearDoneBtn= document.getElementById('clear-done-btn');
-    const filterBtns  = document.querySelectorAll('.filters button');
+    const input        = document.getElementById('task-input');
+    const dateInput    = document.getElementById('date-input');
+    const addBtn       = document.getElementById('add-btn');
+    const taskList     = document.getElementById('task-list');
+    const countTotal   = document.getElementById('count-total');
+    const countDone    = document.getElementById('count-done');
+    const countPending = document.getElementById('count-pending');
+    const clearDoneBtn = document.getElementById('clear-done-btn');
+    const filterBtns   = document.querySelectorAll('.filters button');
+    const themeToggle  = document.getElementById('theme-toggle');
+    const toggleIcon   = themeToggle.querySelector('.toggle-icon');
+    const toggleLabel  = themeToggle.querySelector('.toggle-label');
+
+    // ------- Dark mode toggle -------
+    themeToggle.addEventListener('click', () => {
+      darkMode = !darkMode;
+      document.body.classList.toggle('dark', darkMode);
+      toggleIcon.textContent  = darkMode ? '☀️' : '🌙';
+      toggleLabel.textContent = darkMode ? 'Light' : 'Dark';
+    });
 
     // ------- Add task -------
     function addTask() {
       const text = input.value.trim();
       if (!text) return;
-      tasks.push({ id: Date.now(), text, done: false });
-      input.value = '';
+      tasks.push({ id: Date.now(), text, done: false, dueDate: dateInput.value });
+      input.value    = '';
+      dateInput.value = '';
       render();
     }
 
@@ -306,6 +411,24 @@
         render();
       });
     });
+
+    // ------- Due date helpers -------
+    function formatDate(dateStr) {
+      if (!dateStr) return null;
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function dueBadge(dateStr, done) {
+      if (!dateStr || done) return '';
+      const today = new Date(); today.setHours(0,0,0,0);
+      const due   = new Date(dateStr);
+      const diff  = Math.round((due - today) / (1000 * 60 * 60 * 24));
+      if (diff < 0)  return `<span class="due-badge overdue">⚠ Overdue</span>`;
+      if (diff === 0) return `<span class="due-badge soon">📅 Today</span>`;
+      if (diff <= 2)  return `<span class="due-badge soon">📅 ${formatDate(dateStr)}</span>`;
+      return `<span class="due-badge">📅 ${formatDate(dateStr)}</span>`;
+    }
 
     // ------- Render -------
     function render() {
@@ -342,6 +465,7 @@
         li.innerHTML = `
           <input type="checkbox" ${task.done ? 'checked' : ''} aria-label="Complete task"/>
           <span class="task-label">${escapeHTML(task.text)}</span>
+          ${dueBadge(task.dueDate, task.done)}
           <button class="del-btn" title="Delete">✕</button>
         `;
         li.querySelector('input').addEventListener('change', () => toggleTask(task.id));
